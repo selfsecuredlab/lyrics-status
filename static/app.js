@@ -98,6 +98,7 @@ const elements = {
     authorizeSpotify: document.getElementById('authorize-spotify'),
     showTimestamp: document.getElementById('show-timestamp'),
     showLabel: document.getElementById('show-label'),
+    slurFilter: document.getElementById('slur-filter'),
     showEmoji: document.getElementById('show-emoji'),
     emojiName: document.getElementById('emoji-name'),
     useCustomEmoji: document.getElementById('use-custom-emoji'),
@@ -1889,6 +1890,7 @@ async function loadSettings() {
     // View
     if (elements.showTimestamp) elements.showTimestamp.checked = settings.view?.timestamp ?? true;
     if (elements.showLabel) elements.showLabel.checked = settings.view?.label ?? true;
+    if (elements.slurFilter) elements.slurFilter.checked = settings.view?.slurFilter ?? false;
     
     // Emoji settings
     if (elements.showEmoji) elements.showEmoji.checked = settings.view?.emoji?.enabled ?? true;
@@ -2011,6 +2013,7 @@ async function saveSettingsHandler(options = {}) {
             ...(settings.view || {}),
             timestamp: isLiveControl(elements.showTimestamp) ? elements.showTimestamp.checked : (settings.view?.timestamp ?? true),
             label: isLiveControl(elements.showLabel) ? elements.showLabel.checked : (settings.view?.label ?? true),
+            slurFilter: isLiveControl(elements.slurFilter) ? elements.slurFilter.checked : (settings.view?.slurFilter ?? false),
             emoji: {
                 ...(settings.view?.emoji || {}),
                 enabled: isLiveControl(elements.showEmoji) ? elements.showEmoji.checked : (settings.view?.emoji?.enabled ?? true),

@@ -1,0 +1,362 @@
+# Words the slur filter masks. Slurs only, not general swearing.
+#
+#   word        the whole word, with or without a plural "s" or "z"
+#   word*       any word that starts like this
+#   *word*      any word that contains this
+#   two words   joined, hyphenated or with a space
+#   !phrase     harmless, never masked ("*" works here too)
+#
+# Plain-letter entries also match capitals, accents, stretched letters, number
+# and symbol swaps, and words spelled out letter by letter. Entries with an
+# accented or non-Latin letter only match as written.
+#
+# Left out because the harmless meaning is far more common in lyrics:
+#   negro/negra ("black" in Spanish, Portuguese and Italian), niga ("you" in
+#   romanised Korean), wop (doo-wop, ad-libs), abo ("subscription" in German),
+#   tard ("late" in French), bimbo, cracker, gypsy, kraut, queer
+
+# --- English: race, ethnicity, religion ---
+*nigga*
+*nigger*
+*nigguh*
+nigg
+nig
+nig nog
+niglet
+nigglet
+!snigger*
+!niggard*
+!knigge r*              # German etiquette book, as in "Knigge-Regeln"
+wigga
+wigger
+negress
+negresses
+negroid
+darkie
+darky
+golliwog
+gollywog
+jigaboo
+jiggaboo
+pickaninn*
+picaninn*
+piccaninn*
+porch monkey
+jungle bunny
+jungle bunnies
+moon cricket
+spear chucker
+coon
+!maine coon*
+!coon dog*
+!coon hound*
+!coon hunt*
+kaffir
+kaffer
+kaffern
+!kaffir lime*
+half breed
+half caste
+redskin
+injun
+squaw
+wagon burner
+beaner
+wetback
+spic
+spick
+!spic* span
+!spic* * span
+greaseball
+dagos                   # singular is also San Diego slang and a Basque verb
+polack
+bohunk
+honky
+honkey
+honkie
+!honky tonk*
+!honkey tonk*
+!honky cat
+!honky chateau
+peckerwood
+gyppo
+gypo
+gippo
+pikey
+chink
+chinky
+chinkie
+!chink* in * armo*
+chinaman
+chinamen
+ching chong
+ching chang chong
+gook
+jap
+!jap,                   # casual German "yes"
+slant eye*
+zipperhead
+paki
+curry muncher
+dothead
+wog
+!er wog                 # German "weighed"
+!es wog
+!ich wog
+!sie wog
+raghead
+towelhead
+camel jockey
+sand monkey
+mudslime
+goat fucker
+kike
+!wa kike                # Swahili "female"
+!ya kike
+!za kike
+heeb
+hymie
+jewboy
+christ killer
+oven dodger
+
+# --- English: sexuality, gender ---
+*faggot*
+faggit
+faggy
+fag
+dyke
+bull dyke
+!van dyke*
+!dyke and the blazers
+!dyke the blazers
+bulldagger
+lesbo
+!lesbos                 # the island
+lezbo
+lezzer
+lezzie
+homo
+!homo sapien*
+!homo erectus
+!homo factus*
+!homo homini*
+!ecce homo
+poofta
+pooftah
+poofter
+batty boy
+batty bwoy
+batty man
+batty men
+chi chi man
+chi chi men
+butt pirate
+carpet muncher
+fudge packer
+pillow biter
+rug muncher
+shirt lifter
+tranny
+trannie
+shemale
+
+# --- English: disability ---
+retard
+retarded
+!en retard              # French "late", "delay"
+!au retard
+!aucun retard
+!ce retard
+!de retard
+!du retard
+!le retard
+!leur retard
+!mon retard
+!quel retard
+!sans retard
+!son retard
+!ton retard
+!un retard
+!des retards
+!les retards
+!retard de
+!retard sur
+fucktard
+libtard
+spastic
+spaz
+spazzed
+spazzin
+spazzing
+mongoloid*
+midget
+
+# --- German ---
+neger*
+!negeri                 # Indonesian "country"
+!negeriku
+!negerimu
+!negerinya
+bimboneger
+buschneger
+hausneger
+quotenneger
+scheissneger
+scheißneger
+kanak
+*kanake*
+*kanacke*
+kümmeltürke
+kümmeltürken
+kameltreiber
+kamelficker
+eselficker
+ziegenficker
+ölauge
+ölaugen
+schlitzaug*
+reisfresser
+knoblauchfresser
+spaghettifresser
+itaker
+polacke
+polacken
+tschusch
+tschuschen
+*zigeuner*
+drecksjude*
+judenpack
+judensau*
+judenschwein*
+saujude*
+scheissjude*
+scheißjude
+scheißjuden
+*schwuchtel*
+schwuli
+tunte
+tunten
+kampflesbe
+kampflesben
+transe
+transen
+!en transe              # French, Portuguese and Nordic "trance"
+!cette transe
+!de transe
+!la transe
+!ma transe
+!pleine transe
+!sa transe
+!ta transe
+!une transe
+!em transe
+!num transe
+!o transe
+!um transe
+!i transe
+!i transen
+spast
+spasten
+spasti
+!me spasti              # Serbian "to save"
+!nas spasti
+!se spasti
+!te spasti
+!spasti me
+!spasti nas
+!spasti te
+spastiker*
+spasto
+spacko
+vollspast*
+mongo
+!mongo santamaria
+krüppel
+krüppeln
+
+# --- French ---
+nègre
+négresse
+négro
+bicot
+bougnoul
+bougnoule
+chinetoque
+chintok
+niakoué
+youpin
+youpine
+youtre
+fiotte
+gouine
+pédé
+tafiole
+tantouze
+tapette
+!tapette a mouche*      # fly swatter
+tarlouze
+travelo
+
+# --- Spanish, Portuguese, Italian ---
+maricon
+maricona
+maricones
+joto
+negrata
+sudaca
+boiola
+paneleiro
+traveco
+viado
+culattone
+culattoni
+froci
+frocio
+ricchione
+ricchioni
+terrone
+terroni
+
+# --- Dutch, Nordic, Finnish ---
+nikker
+!du nikker              # Danish and Norwegian "nod"
+!han nikker
+!hun nikker
+!jeg nikker
+!og nikker
+!vi nikker
+spleetogen
+spleetoog
+zandneger
+perker
+perkere
+svartskallar
+svartskalle
+neekeri*
+
+# --- Polish, Czech, Turkish, Russian ---
+ciapaci
+ciapaty
+ciota
+cioty
+czarnuch*
+buzerant*
+ibne
+ibneler
+pidaras*
+pidor*
+ниггер*
+нигга*
+пидар*
+пидор*
+жид
+жидов
+жиды
+узкоглаз*
+хачи
+хачик
+черножоп*
+черномаз*
+чурка
+чурки

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 use crate::http::Http;
+use crate::slur_filter;
 use sources::Source;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -28,9 +29,45 @@ pub struct LyricsLine {
     pub words: Option<Vec<LyricsWord>>,
 }
 
+impl LyricsLine {
+    fn masked(&self) -> LyricsLine {
+        let text = slur_filter::mask(&self.text);
+        if text == self.text {
+            return self.clone();
+        }
+        let words = self.words.as_ref().and_then(|w| masked_words(w, &self.text, &text));
+        LyricsLine { text, words, ..self.clone() }
+    }
+}
+
+/// Timed words are the line cut into pieces, sometimes mid-word, so read them
+/// back from the masked line instead of masking each piece. `None` when they
+/// don't add up to the line; it is then shown without word timing.
+fn masked_words(words: &[LyricsWord], line: &str, masked_line: &str) -> Option<Vec<LyricsWord>> {
+    let solid = |text: &str| text.split_whitespace().collect::<String>();
+    if words.iter().map(|w| solid(&w.text)).collect::<String>() != solid(line) {
+        return None;
+    }
+    let masked = solid(masked_line);
+    let mut masked = masked.chars();
+    let mut read_back = |c: char| if c.is_whitespace() { Some(c) } else { masked.next() };
+    let words = words.iter().map(|word| LyricsWord {
+        text: word.text.chars().filter_map(&mut read_back).collect(),
+        ..word.clone()
+    });
+    Some(words.collect())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SongLyrics {
     pub lines: Vec<LyricsLine>,
+}
+
+impl SongLyrics {
+    /// A copy with slurs masked.
+    pub fn masked(&self) -> SongLyrics {
+        SongLyrics { lines: self.lines.iter().map(LyricsLine::masked).collect() }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -283,4 +320,52 @@ pub fn normalize_lyrics(mut lyrics: SongLyrics) -> SongLyrics {
     }
 
     lyrics
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(text: &str, words: &[&str]) -> LyricsLine {
+        let word = |text: &&str| LyricsWord { start_time: 0, end_time: None, text: text.to_string() };
+        LyricsLine {
+            time: 0,
+            text: text.to_string(),
+            end_time: None,
+            words: Some(words.iter().map(word).collect()),
+        }
+    }
+
+    fn masked(text: &str, words: &[&str]) -> (String, Option<Vec<String>>) {
+        let line = line(text, words).masked();
+        let words = line.words.map(|words| words.into_iter().map(|w| w.text).collect());
+        (line.text, words)
+    }
+
+    fn owned(words: &[&str]) -> Option<Vec<String>> {
+        Some(words.iter().map(|w| w.to_string()).collect())
+    }
+
+    #[test]
+    fn masks_timed_words_with_their_line() {
+        let text = "Hey faggot, stop";
+        let masked_text = "Hey ******, stop".to_string();
+
+        assert_eq!(
+            masked(text, &["Hey", "faggot,", "stop"]),
+            (masked_text.clone(), owned(&["Hey", "******,", "stop"]))
+        );
+        // Split mid-word, where neither half is a slur by itself.
+        assert_eq!(
+            masked(text, &["Hey fag", "got,", "stop"]),
+            (masked_text.clone(), owned(&["Hey ***", "***,", "stop"]))
+        );
+        // Words that don't belong to the line are dropped, not trusted.
+        assert_eq!(masked(text, &["fag", "got"]), (masked_text, None));
+    }
+
+    #[test]
+    fn leaves_clean_lines_alone() {
+        assert_eq!(masked("Hey you", &["Hey", "y", "ou"]), ("Hey you".to_string(), owned(&["Hey", "y", "ou"])));
+    }
 }

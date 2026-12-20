@@ -16,6 +16,7 @@ LyricsStatus checks GitHub for a newer stable release on startup and every six h
 
 - Syncs lyrics and track changes from your Discord-linked Spotify account.
 - Lets you adjust lyric timing and customize how lyrics appear.
+- Can replace slurs in lyrics and song titles with asterisks (off by default).
 - Previews the Discord activity while you configure the app.
 - Keeps the familiar dark appearance and compact desktop controls.
 
@@ -64,11 +65,11 @@ Pushing the version change to `rust` starts the release workflow. It creates the
 
 ```text
 src-tauri/   Rust backend, Tauri configuration, and bundle icons
-static/      HTML, CSS, and JavaScript interface, reused unchanged
+static/      HTML, CSS, and JavaScript interface
 .github/     Release workflow
 ```
 
-The interface in `static/` is reused unchanged from the previous build; the former Electron sources under `src/` are no longer the app. Local settings, credentials, lyric cache, logs, dependencies, and build output are not source files and are excluded from Git.
+The interface in `static/` is reused from the previous build; the former Electron sources under `src/` are no longer the app. Local settings, credentials, lyric cache, logs, dependencies, and build output are not source files and are excluded from Git.
 
 ## Credits and license
 

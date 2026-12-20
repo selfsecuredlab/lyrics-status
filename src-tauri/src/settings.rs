@@ -147,6 +147,8 @@ pub struct View {
     #[serde(default = "default_true")]
     pub label: bool,
     #[serde(default)]
+    pub slur_filter: bool,
+    #[serde(default)]
     pub emoji: ViewEmoji,
     #[serde(default)]
     pub advanced: ViewAdvanced,
@@ -364,5 +366,23 @@ impl AllSettings {
 
     pub fn as_value(&self) -> Value {
         serde_json::to_value(self).unwrap_or(Value::Null)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn slur_filter_is_off_until_switched_on() {
+        let saved_by_an_older_version: View = serde_json::from_value(json!({})).unwrap();
+        assert!(!saved_by_an_older_version.slur_filter);
+
+        let mut settings = AllSettings::default();
+        assert!(!settings.view.slur_filter);
+        settings.apply_patch(&json!({ "view": { "slurFilter": true } }));
+        assert!(settings.view.slur_filter);
+        assert_eq!(settings.as_value()["view"]["slurFilter"], json!(true));
     }
 }

@@ -10,6 +10,7 @@ mod http;
 mod lyrics;
 mod playback;
 mod settings;
+mod slur_filter;
 mod spotify;
 mod state;
 mod status;
@@ -21,6 +22,13 @@ use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, WindowEvent};
 
 use state::AppState;
+
+/// Tauri needs version 6 of the Windows common controls. The app asks for it in
+/// its manifest, but test programs don't get one and fail to start without this.
+#[cfg(all(test, target_env = "msvc"))]
+#[used]
+#[link_section = ".drectve"]
+static TEST_MANIFEST: [u8; 167] = *b" \"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

@@ -17,6 +17,7 @@ use crate::http::Http;
 use crate::lyrics::{FetchCtx, LyricsFetcher};
 use crate::playback::PlaybackState;
 use crate::settings::AllSettings;
+use crate::slur_filter;
 use crate::spotify::Spotify;
 use crate::status::StatusChanger;
 
@@ -408,13 +409,8 @@ impl AppState {
         if changed {
             let lyrics = self.fetch_lyrics(&name, &author).await;
             let mut pb = self.playback.lock().unwrap();
-            let has = lyrics
-                .as_ref()
-                .map(|l| !l.lines.is_empty())
-                .unwrap_or(false);
-            pb.lyrics = lyrics;
+            pb.set_lyrics(lyrics);
             pb.current_line = None;
-            pb.has_lyrics = has;
         }
 
         // Safety refetch when the fetcher's last target drifted from the song.
@@ -424,13 +420,7 @@ impl AppState {
         };
         if drifted {
             let lyrics = self.fetch_lyrics(&name, &author).await;
-            let mut pb = self.playback.lock().unwrap();
-            let has = lyrics
-                .as_ref()
-                .map(|l| !l.lines.is_empty())
-                .unwrap_or(false);
-            pb.has_lyrics = has;
-            pb.lyrics = lyrics;
+            self.playback.lock().unwrap().set_lyrics(lyrics);
         }
     }
 
@@ -518,7 +508,7 @@ impl AppState {
 
         match resp {
             Ok(r) if r.status().is_success() => {
-                self.status.lock().unwrap().record_sent(now_ms() - start);
+                self.status.lock().unwrap().record_sent(text, now_ms() - start);
                 self.emit("status:sent", json!({ "text": text }));
             }
             Ok(r) => {
@@ -588,6 +578,7 @@ impl AppState {
             let mut st = self.status.lock().unwrap();
             st.lyrics_status_active = false;
             st.last_sent_status_text.clear();
+            st.on_discord.clear();
             st.original_custom_status.clone()
         };
         let token = self.settings.lock().unwrap().credentials.token.clone();
@@ -618,16 +609,17 @@ impl AppState {
     // -- Renderer-facing snapshots -----------------------------------------
 
     pub fn current_song(&self) -> Option<Value> {
+        let filter = self.settings.lock().unwrap().view.slur_filter;
         let pb = self.playback.lock().unwrap();
         if pb.song_id.is_empty() {
             return None;
         }
         Some(json!({
-            "name": pb.song_name,
-            "artist": pb.song_author,
+            "name": slur_filter::apply(filter, &pb.song_name),
+            "artist": slur_filter::apply(filter, &pb.song_author),
             "progress": pb.song_progress,
             "duration": pb.song_duration,
-            "album": pb.song_album,
+            "album": slur_filter::apply(filter, &pb.song_album),
             "albumArt": pb.album_art,
             "spotifyUri": pb.song_uri,
             "id": pb.song_id,
@@ -635,8 +627,9 @@ impl AppState {
     }
 
     pub fn current_lyrics(&self) -> Value {
+        let filter = self.settings.lock().unwrap().view.slur_filter;
         let pb = self.playback.lock().unwrap();
-        let lyrics = match &pb.lyrics {
+        let lyrics = match if filter { &pb.masked_lyrics } else { &pb.lyrics } {
             Some(l) => l,
             None => {
                 return json!({
@@ -685,7 +678,7 @@ impl AppState {
             .collect();
 
         json!({
-            "currentLine": pb.current_line.as_ref().map(|l| l.text.clone()).unwrap_or_default(),
+            "currentLine": pb.current_line.as_ref().map(|l| slur_filter::apply(filter, &l.text)).unwrap_or_default(),
             "nextLine": next_line,
             "source": source,
             "hasLyrics": pb.has_lyrics,
@@ -713,5 +706,64 @@ impl AppState {
             "cachedSongs": cached,
             "stats": stats,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lyrics::{LyricsLine, SongLyrics};
+
+    /// An app that has never touched the real settings, cache or network.
+    fn offline_app() -> AppState {
+        let nowhere = std::env::temp_dir().join("lyricsstatus-tests-nothing-here");
+        let http = Arc::new(Http::new());
+        let settings = Arc::new(Mutex::new(AllSettings::default()));
+        AppState {
+            spotify: Arc::new(Spotify::new(http.clone(), settings.clone())),
+            http,
+            settings,
+            datastore: Arc::new(Mutex::new(DataStore::new(nowhere.join("appdata.json")))),
+            playback: Arc::new(Mutex::new(PlaybackState::new())),
+            fetcher: Arc::new(tokio::sync::Mutex::new(LyricsFetcher::new(nowhere.join("cache")))),
+            status: Arc::new(Mutex::new(StatusChanger::new())),
+            settings_path: nowhere.join("settings.json"),
+            running: Arc::new(AtomicBool::new(false)),
+            rate_limited_until: Arc::new(AtomicI64::new(0)),
+            last_status_text: Arc::new(Mutex::new(String::new())),
+            app: Arc::new(OnceLock::new()),
+            tasks: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    #[test]
+    fn slur_filter_covers_everything_the_window_shows() {
+        let app = offline_app();
+        {
+            let mut pb = app.playback.lock().unwrap();
+            pb.song_id = "id".into();
+            pb.song_name = "Dyke Song".into();
+            pb.song_author = "The Faggots".into();
+            pb.song_album = "Retarded".into();
+            let line = |time, text: &str| LyricsLine { time, text: text.into(), end_time: None, words: None };
+            pb.set_lyrics(Some(SongLyrics { lines: vec![line(0, "you fag"), line(1, "two dykes")] }));
+            pb.current_line = Some(line(0, "you fag"));
+        }
+
+        let shown = app.app_status().to_string().to_lowercase();
+        for slur in ["dyke", "faggot", "retard", "fag"] {
+            assert!(shown.contains(slur), "{slur} should show while the filter is off");
+        }
+
+        app.settings.lock().unwrap().view.slur_filter = true;
+        let status = app.app_status();
+        let shown = status.to_string().to_lowercase();
+        for slur in ["dyke", "faggot", "retard", "fag"] {
+            assert!(!shown.contains(slur), "{slur} is still in {shown}");
+        }
+        assert_eq!(status["currentSong"]["name"], "**** Song");
+        assert_eq!(status["currentLyrics"]["currentLine"], "you ***");
+        assert_eq!(status["currentLyrics"]["nextLine"], "two *****");
+        assert_eq!(status["currentLyrics"]["currentLineIndex"], 0);
     }
 }

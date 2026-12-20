@@ -11,6 +11,7 @@ use crate::datastore::now_ms;
 use crate::lyrics::LyricsLine;
 use crate::playback::PlaybackState;
 use crate::settings::AllSettings;
+use crate::slur_filter;
 
 static CHINESE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"[\u{4e00}-\u{9fff}\u{3400}-\u{4dbf}]").unwrap());
@@ -28,6 +29,11 @@ pub struct StatusChanger {
     pub original_custom_status: Option<Value>,
     pub original_status_captured: bool,
     pub lyrics_status_active: bool,
+
+    /// The status we last managed to set; empty once the original is restored.
+    pub on_discord: String,
+    /// Whether the slur filter was on at the last decision.
+    slur_filter: bool,
 }
 
 impl StatusChanger {
@@ -41,6 +47,8 @@ impl StatusChanger {
             original_custom_status: None,
             original_status_captured: false,
             lyrics_status_active: false,
+            on_discord: String::new(),
+            slur_filter: false,
         }
     }
 
@@ -52,14 +60,23 @@ impl StatusChanger {
     }
 
     /// Called after a status PATCH actually succeeds.
-    pub fn record_sent(&mut self, roundtrip_ms: i64) {
+    pub fn record_sent(&mut self, text: &str, roundtrip_ms: i64) {
         self.lyrics_status_active = true;
+        self.on_discord = text.to_string();
         self.autooffset.add_value(roundtrip_ms);
     }
 
     fn max_status_length(settings: &AllSettings) -> usize {
         let requested = settings.view.behavior.max_length;
         requested.clamp(32, 128) as usize
+    }
+
+    /// Last step for every status text: mask slurs, then cut to length. Masked
+    /// again after the cut, which can turn "Pakistan" into a slur.
+    fn finish(text: &str, settings: &AllSettings) -> String {
+        let filter = settings.view.slur_filter;
+        let text = slur_filter::apply(filter, text);
+        slur_filter::apply(filter, &truncate_chars(&text, Self::max_status_length(settings)))
     }
 
     fn contains_chinese(text: &str) -> bool {
@@ -104,7 +121,7 @@ impl StatusChanger {
         };
         let label = if settings.view.label { "Song lyrics - " } else { "" };
         let full = format!("{ts}{label}{lyric_text}");
-        truncate_chars(&full, Self::max_status_length(settings))
+        Self::finish(&full, settings)
     }
 
     /// Current status text without side effects (for change detection / events).
@@ -121,10 +138,9 @@ impl StatusChanger {
     }
 
     fn parse_status_string(&self, status: &str, pb: &PlaybackState, settings: &AllSettings) -> String {
-        let max_len = Self::max_status_length(settings);
         let line = match &pb.current_line {
             Some(l) => l.clone(),
-            None => return truncate_chars(status, max_len),
+            None => return Self::finish(status, settings),
         };
 
         let lyric_text = self.get_lyric_text(&line, pb, settings);
@@ -160,7 +176,7 @@ impl StatusChanger {
         s = replace_first(&s, "{song_author_lower}", &song_author.to_lowercase());
         s = replace_first(&s, "{album}", &pb.song_album);
 
-        truncate_chars(&s, max_len)
+        Self::finish(&s, settings)
     }
 
     /// Port of changeStatus(): returns Some(text) when a new status should be
@@ -172,7 +188,16 @@ impl StatusChanger {
             return None;
         }
 
-        let max_len = Self::max_status_length(settings);
+        // Switching the filter on also cleans the status that is already up,
+        // instead of leaving it there until the next line.
+        let switched_on = settings.view.slur_filter && !self.slur_filter;
+        self.slur_filter = settings.view.slur_filter;
+        if switched_on {
+            let masked = slur_filter::mask(&self.on_discord);
+            if masked != self.on_discord {
+                return self.queue(masked);
+            }
+        }
 
         // No lyrics: show "song - artist", resend every 5 minutes.
         if !pb.has_lyrics {
@@ -203,9 +228,9 @@ impl StatusChanger {
                 t = replace_first(&t, "{artist}", &pb.song_author);
                 t = replace_first(&t, "{song_author}", &pb.song_author);
                 t = replace_first(&t, "{album}", &pb.song_album);
-                truncate_chars(&t, max_len)
+                Self::finish(&t, settings)
             } else {
-                truncate_chars(&no_lyrics_text, max_len)
+                Self::finish(&no_lyrics_text, settings)
             };
             self.sent_no_lyrics_status = true;
             self.last_no_lyrics_update = now;
@@ -315,4 +340,112 @@ fn replace_first(haystack: &str, needle: &str, replacement: &str) -> String {
 #[allow(dead_code)]
 fn strip_paren_suffix(s: &str) -> String {
     PAREN_SUFFIX.replace(s, "").to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lyrics::SongLyrics;
+
+    fn playing(lines: &[&str]) -> PlaybackState {
+        let mut pb = PlaybackState::new();
+        pb.song_name = "Dyke Song".into();
+        pb.song_author = "The Faggots".into();
+        pb.song_album = "Retarded".into();
+        pb.song_duration = 100_000;
+        pb.is_playing = true;
+        let line = |(i, text): (usize, &&str)| LyricsLine {
+            time: i as i64 * 10_000,
+            text: text.to_string(),
+            end_time: None,
+            words: None,
+        };
+        pb.set_lyrics(Some(SongLyrics { lines: lines.iter().enumerate().map(line).collect() }));
+        pb
+    }
+
+    fn settings(template: &str, slur_filter: bool) -> AllSettings {
+        let mut settings = AllSettings::default();
+        settings.view.advanced.enabled = true;
+        settings.view.advanced.custom_status = template.into();
+        settings.view.slur_filter = slur_filter;
+        settings
+    }
+
+    /// One pass of the status loop in which Discord accepts the update.
+    fn tick(changer: &mut StatusChanger, pb: &mut PlaybackState, settings: &AllSettings) -> Option<String> {
+        let sent = changer.decide(pb, settings);
+        if let Some(text) = &sent {
+            changer.record_sent(text, 0);
+        }
+        sent
+    }
+
+    fn first_status(pb: &mut PlaybackState, settings: &AllSettings) -> String {
+        tick(&mut StatusChanger::new(), pb, settings).unwrap()
+    }
+
+    #[test]
+    fn masks_every_part_of_the_status() {
+        let template = "{lyrics} {lyrics_upper} {song} {artist} {album} kike";
+        let mut pb = playing(&["you fag"]);
+        assert_eq!(
+            first_status(&mut pb, &settings(template, false)),
+            "you fag YOU FAG Dyke Song The Faggots Retarded kike"
+        );
+        let mut pb = playing(&["you fag"]);
+        assert_eq!(
+            first_status(&mut pb, &settings(template, true)),
+            "you *** YOU *** **** Song The ******* ******** ****"
+        );
+
+        // The plain format, and both lines of multi mode.
+        let mut plain = settings("", true);
+        plain.view.advanced.enabled = false;
+        plain.view.behavior.mode = "multi".into();
+        let mut pb = playing(&["you fag", "two dykes"]);
+        assert_eq!(first_status(&mut pb, &plain), "you *** \u{2022} two *****");
+    }
+
+    #[test]
+    fn masks_the_title_of_songs_without_lyrics() {
+        for template in ["{lyrics}", "{song} - {artist}"] {
+            let mut pb = playing(&[]);
+            assert_eq!(first_status(&mut pb, &settings(template, true)), "**** Song - The *******");
+        }
+    }
+
+    #[test]
+    fn cutting_to_length_never_leaves_a_slur() {
+        let mut settings = settings("{lyrics}", true);
+        settings.view.behavior.max_length = 32;
+        for (word, left) in [("faggot", "****"), ("Pakistan", "****"), ("Paris", "Pari")] {
+            let padding = "a".repeat(27);
+            let mut pb = playing(&[&format!("{padding} {word}")]);
+            assert_eq!(first_status(&mut pb, &settings), format!("{padding} {left}"));
+        }
+    }
+
+    #[test]
+    fn switching_on_cleans_the_status_that_is_already_up() {
+        let (off, on) = (settings("{lyrics}", false), settings("{lyrics}", true));
+        let mut changer = StatusChanger::new();
+        let mut pb = playing(&["you fag", "all good"]);
+        assert_eq!(tick(&mut changer, &mut pb, &off).unwrap(), "you fag");
+        assert_eq!(tick(&mut changer, &mut pb, &on).unwrap(), "you ***");
+        assert_eq!(tick(&mut changer, &mut pb, &on), None);
+
+        // Nothing to clean, so nothing is sent.
+        pb.song_progress = 15_000;
+        tick(&mut changer, &mut pb, &off).unwrap();
+        assert_eq!(tick(&mut changer, &mut pb, &on), None);
+
+        // The next song has started, but its first line hasn't.
+        let mut changer = StatusChanger::new();
+        tick(&mut changer, &mut playing(&["you fag"]), &off).unwrap();
+        changer.song_changed();
+        let mut next = playing(&["later"]);
+        next.song_progress = -5_000;
+        assert_eq!(tick(&mut changer, &mut next, &on).unwrap(), "you ***");
+    }
 }
