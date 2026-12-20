@@ -13,7 +13,8 @@
 # Left out because the harmless meaning is far more common in lyrics:
 #   negro/negra ("black" in Spanish, Portuguese and Italian), niga ("you" in
 #   romanised Korean), wop (doo-wop, ad-libs), abo ("subscription" in German),
-#   tard ("late" in French), bimbo, cracker, gypsy, kraut, queer
+#   tard ("late" in French), sambo ("partner" in Swedish), bimbo, cracker, gypsy,
+#   kraut, queer
 
 # --- English: race, ethnicity, religion ---
 *nigga*
@@ -27,6 +28,9 @@ nigglet
 !snigger*
 !niggard*
 !knigge r*              # German etiquette book, as in "Knigge-Regeln"
+!*honigg*               # German compounds, as in "Honiggeruch", "Königgarten"
+!*konigg*
+!*pfennigg*
 wigga
 wigger
 negress
@@ -87,6 +91,7 @@ chink
 chinky
 chinkie
 !chink* in * armo*
+!chink* of light
 chinaman
 chinamen
 ching chong
@@ -97,6 +102,7 @@ jap
 slant eye*
 zipperhead
 paki
+!paki paki              # Japanese "snap, crackle"
 curry muncher
 dothead
 wog
@@ -114,6 +120,9 @@ kike
 !wa kike                # Swahili "female"
 !ya kike
 !za kike
+!o kike                 # Japanese "listen!"
+!wo kike
+!kike yo
 heeb
 hymie
 jewboy
@@ -167,6 +176,7 @@ retarded
 !en retard              # French "late", "delay"
 !au retard
 !aucun retard
+!avec retard
 !ce retard
 !de retard
 !du retard
@@ -180,6 +190,11 @@ retarded
 !un retard
 !des retards
 !les retards
+!mes retards
+!nos retards
+!ses retards
+!tes retards
+!vos retards
 !retard de
 !retard sur
 fucktard
@@ -206,6 +221,8 @@ scheissneger
 scheißneger
 kanak
 *kanake*
+!*kanaker*              # Japanese "must", as in "ikanakereba"
+!kanakeit*              # Finnish "chicken soup"
 *kanacke*
 kümmeltürke
 kümmeltürken
@@ -265,6 +282,7 @@ spasti
 !te spasti
 !spasti me
 !spasti nas
+!spasti se
 !spasti te
 spastiker*
 spasto
@@ -303,6 +321,8 @@ maricon
 maricona
 maricones
 joto
+!joto da                # Japanese "bring it on"
+!joto ja*
 negrata
 sudaca
 boiola
@@ -326,6 +346,9 @@ nikker
 !jeg nikker
 !og nikker
 !vi nikker
+!alle nikker
+!nikker med
+!nikker til
 spleetogen
 spleetoog
 zandneger

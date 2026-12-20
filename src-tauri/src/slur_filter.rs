@@ -279,11 +279,13 @@ mod tests {
             "snigger niggardly Nigeria Niger trigger Knigge-Regeln Honig-Garnelen König-Gerhard",
             "raccoon cocoon tycoon coonskin spices Spice Girls suspicious despicable",
             "Pakistan Japanese gobbledygook homework homie leotard bastard Schwarzenegger",
-            "Danish kikke dykke, Dutch Jaap, Finnish pakki, German spaßt",
+            "Danish kikke dykke, Dutch Jaap, Finnish pakki kanakeitto, German spaßt",
+            "Honiggeruch im Königgarten, ikanakereba naranai, kikanakerya",
             // Harmless phrases.
             "Dick Van Dyke, Dyke & The Blazers, Maine Coon, coon dog, Honky Tonk Women",
             "spic & span, a chink in my armour, homo sapiens, Et homo factus est, Jap, genau",
-            "je suis en retard, un retard, en transe, em transe, Negeri di atas awan",
+            "je suis en retard, mes retards, en transe, em transe, Negeri di atas awan",
+            "uta o kike, jōtō da, mtoto wa kike, nikker med hodet, kako se spasti",
             // Numbers that could read as letters.
             "600k 900k 100k 24k 4x4 ak47 h2o 2Pac",
             // Spelled-out words that only start or end like one.
